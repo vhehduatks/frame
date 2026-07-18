@@ -25,6 +25,8 @@ class FrameDataset(Dataset):
         sequence_length: int = 1,
         undersampling_factor: int = 1,
         stride_factor: int = 1,
+        cam_names: Optional[list[str]] = None,
+        cache_mix: Optional[dict] = None,
     ):
         """
         Initializes the SelfDataset.
@@ -48,7 +50,8 @@ class FrameDataset(Dataset):
         if not self.root_dir.is_dir():
             raise NotADirectoryError(f"Directory {root_dir} does not exist.")
 
-        self.ego_cam_names = tuple(EGO_CAM_NAMES)
+        # Monocular adaptation: allow overriding the stereo default (V=1).
+        self.ego_cam_names = tuple(cam_names) if cam_names else tuple(EGO_CAM_NAMES)
         self.seq2actions = seq2actions if seq2actions is not None else self._get_default_mapping(self.root_dir)
 
         self.index_map: list[tuple[str, str, tuple[int, ...]]] = []  # list of (sequence, action, indexes) tuples
@@ -57,6 +60,10 @@ class FrameDataset(Dataset):
         self.processing = processing
         self.skip_images = skip_images
         self.cache_name = cache_name
+        # Ours (noise-calibration experiments): per-sample stochastic choice
+        # between two cache sources, e.g. {"names": ["motions_ours_pilot",
+        # "motions_ours"], "p": 0.7} -> pilot cache w.p. 0.7, fold cache else.
+        self.cache_mix = dict(cache_mix) if cache_mix else None
 
         # Print some information about the dataset
         CONSOLE.print(f"Loaded dataset with {len(self.seq2actions)} sequences and {humanize.intcomma(len(self.index_map))} steps.")
@@ -128,6 +135,13 @@ class FrameDataset(Dataset):
         if self.cache_name:
             sample["cache"] = self.load_cache_data(act_folder, indexes)
 
+        # Ours (Task 8.7 lever 2): optional per-frame sensor features.
+        sensors_file = act_folder / "sensors.npz"
+        if sensors_file.is_file():
+            import numpy as _np
+            s = _np.load(sensors_file)["sensors"]      # (T, 9) float32
+            sample["sensors"] = s[list(indexes)]
+
         return sample
 
     def load_images(self, act_folder: Path, indexes: tuple[int, ...], cam_names: tuple[str, ...]):
@@ -161,7 +175,12 @@ class FrameDataset(Dataset):
         return lu.load_transforms(seq_folder)
 
     def load_cache_data(self, act_folder: Path, indexes: tuple[int, ...]):
-        cache_folder = act_folder / "cache" / self.cache_name
+        name = self.cache_name
+        if self.cache_mix is not None:
+            import random
+            names, p = self.cache_mix["names"], float(self.cache_mix["p"])
+            name = names[0] if random.random() < p else names[1]
+        cache_folder = act_folder / "cache" / name
         assert cache_folder.is_dir(), f"Trying to load cache data from {cache_folder} but it does not exist."
         files = [f.stem for f in (cache_folder).glob("*.npz")]
         return {f: lu.load_cache_data(cache_folder, f, indexes) for f in files}

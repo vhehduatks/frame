@@ -1,0 +1,10 @@
+# AR(1) cache-noise injection calibrated from fold-vs-pilot residuals on the
+# selection participants (rho=0.961; per-joint scales wrist-heavy). sigma_mm
+# is the swept knob: effective input error = sqrt(24.4^2 + sigma^2) mm.
+_target_: torchvision.transforms.Compose
+transforms:
+  - _target_: framevision.processing.CacheNoiseAR1
+    sigma_mm: 57.0
+    rho: 0.961
+    joint_scale: [0.62, 0.62, 0.62, 1.09, 1.66, 0.66, 1.11, 1.44,
+                  0.68, 0.92, 1.20, 1.31, 0.69, 0.91, 1.13, 1.34]

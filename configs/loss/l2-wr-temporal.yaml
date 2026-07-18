@@ -1,0 +1,6 @@
+_target_: framevision.loss.L2TemporalLoss
+prediction_key: "all_joints_3D"
+target_key: "joints_3D"
+w_vel: 0.5
+w_acc: 0.5
+output_key: "l2"

@@ -1,0 +1,28 @@
+# @package _global_
+# FRAME backbone on our dataset — official recipe, monocular pinhole.
+defaults:
+  - override /model: backbone
+  - override /dataset: ours
+  - override /loss: l2-cc
+
+experiment-name: backbone_ours
+
+model:
+  network:
+    num_views: 1
+    head_class:
+      num_views: 1
+      camera_model: pinhole
+
+training:
+  num_keypoints: 16
+  learning_rate: 3e-5
+  weight_decay: 1e-5
+  batch_size: 16
+  epochs: 6
+  # our Train split frame count (set from conversion_summary_Train.json)
+  num_samples: 103525
+
+lr_scheduler:
+  scheduler:
+    pct_start: 0.1

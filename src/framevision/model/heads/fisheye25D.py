@@ -4,8 +4,10 @@ import torch.nn as nn
 from jaxtyping import Float
 from torch import Tensor
 
-from framevision.camera import fisheye
+from framevision.camera import fisheye, pinhole
 from framevision.model.components import SoftArgmax2D
+
+CAMERA_MODELS = {"fisheye": fisheye, "pinhole": pinhole}
 
 DEFAULT_CONV2D_KWARGS = dict(kernel_size=3, padding=1)
 
@@ -34,8 +36,12 @@ class Fisheye25DHead(nn.Module):
         normalization: Type[nn.Module] | str = nn.Identity,
         conv2d_kwargs: dict = DEFAULT_CONV2D_KWARGS,
         softargmax_kwargs: dict = {},
+        camera_model: str = "fisheye",
     ):
         super().__init__()
+        # Monocular adaptation: selectable camera model ("fisheye" original,
+        # "pinhole" for our undistorted helmet camera; d must be zeros then).
+        self.camera = CAMERA_MODELS[camera_model]
         self.num_views = num_views
         self.num_keypoints = num_keypoints
         self.total_keypoints = num_keypoints * num_views
@@ -103,7 +109,7 @@ class Fisheye25DHead(nn.Module):
 
         # Unproject 2D keypoints to 3D
         heatmaps2D, depthmaps2D, xy_coords, depths = self.unflatten_TV_dim(heatmaps2D, depthmaps2D, xy_coords, depths)
-        joints_3D_cc = fisheye.unproject(K.unsqueeze(1), d.unsqueeze(1), xy_coords, depths)  # Shape: (B, T, V, J, 3)
+        joints_3D_cc = self.camera.unproject(K.unsqueeze(1), d.unsqueeze(1), xy_coords, depths)  # Shape: (B, T, V, J, 3)
 
         return dict(joints_3D_cc=joints_3D_cc, joints_2D_norm=xy_coords, depthmaps2D=depthmaps2D, heatmaps2D=heatmaps2D)
 

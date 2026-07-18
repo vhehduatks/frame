@@ -1,0 +1,31 @@
+# @package _global_
+# FRAME STF on our dataset — official recipe on cached backbone predictions.
+# sequence_length 20 @ our native ~15.88 fps (undersampling 1) ~= 1.26 s span.
+defaults:
+  - override /model: stf
+  - override /dataset: ours-cached
+  - override /loss: l2-wr
+  - override /processing: cached
+
+experiment-name: stf_ours
+
+model:
+  network:
+    num_views: 1
+
+dataset:
+  sequence_length: 20
+  undersampling_factor: 1
+
+training:
+  num_keypoints: 16
+  batch_size: 16
+  learning_rate: 3e-4
+  weight_decay: 1e-4
+  epochs: 4
+  # cached-sample count (set from conversion summary; approx frames)
+  num_samples: 103525
+
+lr_scheduler:
+  scheduler:
+    pct_start: 0.1

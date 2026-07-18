@@ -1,0 +1,33 @@
+# @package _global_
+# Ablation (Task 8): TemporalTransformer WITHOUT floor-frame normalization —
+# raw ego-cam joints in/out, camera-frame loss, device pose entirely unused.
+# Identical caches (motions_ours, k=3) and recipe to stf_ours_cascade.
+defaults:
+  - override /model: stf
+  - override /dataset: ours-cached
+  - override /loss: l2-cc
+  - override /processing: cached
+
+experiment-name: stf_ours_nofloor
+
+model:
+  network:
+    num_views: 1
+    use_floor_frame: false
+
+dataset:
+  cache_name: motions_ours
+  sequence_length: 20
+  undersampling_factor: 1
+
+training:
+  num_keypoints: 16
+  batch_size: 16
+  learning_rate: 3e-4
+  weight_decay: 1e-4
+  epochs: 4
+  num_samples: 103525
+
+lr_scheduler:
+  scheduler:
+    pct_start: 0.1

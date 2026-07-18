@@ -26,13 +26,14 @@ class Frame(nn.Module):
         K: Float[Tensor, "V 3 3"],
         d: Float[Tensor, "V 4"],
         left2middle: Float[Tensor, "4 4"],
-        right2middle: Float[Tensor, "4 4"],
         middle2world: Float[Tensor, "4 4"],
+        right2middle: Float[Tensor, "4 4"] | None = None,
     ) -> Float[Tensor, "J 3"]:
         # Predict the keypoints of the current frame in the camera coordinate system
         images, K, d = images.unsqueeze(0).unsqueeze(0), K.unsqueeze(0), d.unsqueeze(0)
 
-        joints_cc = self.backbone(images, K, d)["joints_3D_cc"].squeeze()  # Shape: (V, J, 3)
+        joints_cc = self.backbone(images, K, d)["joints_3D_cc"]  # Shape: (1, 1, V, J, 3)
+        joints_cc = joints_cc.reshape(joints_cc.shape[-3:])  # Shape: (V, J, 3) — squeeze() would drop V=1
 
         # Update the cache with the new joints_cc
         self.update_cache(joints_cc, middle2world)
@@ -40,8 +41,9 @@ class Frame(nn.Module):
         # Get the joints_cc of the previous frames
         joints_cc_history, m2w_history = self.load_cache()  # Shape: (T, V, J, 3), (T, 4, 4)
 
-        # Apply the spatio-temporal fusion module
-        l2m, r2m, m2w, j3D = left2middle.unsqueeze(0), right2middle.unsqueeze(0), m2w_history.unsqueeze(0), joints_cc_history.unsqueeze(0)
+        # Apply the spatio-temporal fusion module (right2middle absent for V=1)
+        l2m, m2w, j3D = left2middle.unsqueeze(0), m2w_history.unsqueeze(0), joints_cc_history.unsqueeze(0)
+        r2m = right2middle.unsqueeze(0) if right2middle is not None else None
 
         joints = self.stf(j3D, left2middle=l2m, right2middle=r2m, middle2world=m2w)["joints_3D"].squeeze()
         return joints

@@ -145,9 +145,11 @@ class MotionMetric(Metric):
         return joints3Dwr
 
 
-def encode_strings(strings: list[str], max_len: int = 30) -> Tensor:
-    # Convert strings to list of ASCII values
-    ascii_values = [[ord(c) for c in s] for s in strings]
+def encode_strings(strings: list[str], max_len: int = 64) -> Tensor:
+    # Convert strings to list of ASCII values.
+    # Monocular adaptation: max_len raised 30 -> 64 (our session names are up
+    # to ~37 chars, which made the padding negative/ragged) + hard truncation.
+    ascii_values = [[ord(c) for c in s][:max_len] for s in strings]
 
     # Pad the sequences with zeros
     padded_ascii_values = [lst + [0] * (max_len - len(lst)) for lst in ascii_values]

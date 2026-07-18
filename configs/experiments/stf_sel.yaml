@@ -1,0 +1,26 @@
+# @package _global_
+# Task 8.6+ selection-split STF experiment (override experiment-name,
+# dataset.cache_name / dataset.cache_mix / processing per run).
+defaults:
+  - override /model: stf
+  - override /dataset: sel-cached
+  - override /loss: l2-wr
+  - override /processing: cached
+
+experiment-name: stf_sel
+
+model:
+  network:
+    num_views: 1
+
+training:
+  num_keypoints: 16
+  batch_size: 16
+  learning_rate: 3e-4
+  weight_decay: 1e-4
+  epochs: 4
+  num_samples: 90000
+
+lr_scheduler:
+  scheduler:
+    pct_start: 0.1

@@ -133,4 +133,27 @@ HAND_KEYPOINTS = [
     "RightHand_end",
 ]
 
-KEYPOINT_SETS = {"all": KEYPOINT_NAMES, "mo2cap2": MO2CAP2_KEYPOINTS, "hand": HAND_KEYPOINTS}
+# Ours: the 16-joint xR-EgoPose order of our Kinect dataset (KINECT_TO_XREGOPOSE
+# in the mmpose loader), expressed in the mixamo names above. Index i here ==
+# index i of our eval protocol (0 Spine2, 1 Head, 2-4 L arm, 5-7 R arm,
+# 8-11 L leg, 12-15 R leg).
+XR16_KEYPOINTS = [
+    "Spine2",
+    "Head",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase",
+]
+
+KEYPOINT_SETS = {"all": KEYPOINT_NAMES, "mo2cap2": MO2CAP2_KEYPOINTS, "hand": HAND_KEYPOINTS, "xr16": XR16_KEYPOINTS}

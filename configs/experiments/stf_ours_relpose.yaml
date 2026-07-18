@@ -1,0 +1,36 @@
+# @package _global_
+# Ablation (Task 8.9b): TemporalTransformer with FULL 6DoF stabilization —
+# each step's ego-cam joints are mapped into the last-step camera frame
+# (inv(cam2world(last)) · cam2world(t)); rotation + translation, but no
+# gravity-aligned floor anchor. Identity at the last step -> outputs are
+# already ego-cam. Identical caches (motions_ours, k=3) and recipe to
+# stf_ours_cascade / stf_ours_nofloor.
+defaults:
+  - override /model: stf
+  - override /dataset: ours-cached
+  - override /loss: l2-cc
+  - override /processing: cached
+
+experiment-name: stf_ours_relpose
+
+model:
+  network:
+    num_views: 1
+    frame_mode: relpose
+
+dataset:
+  cache_name: motions_ours
+  sequence_length: 20
+  undersampling_factor: 1
+
+training:
+  num_keypoints: 16
+  batch_size: 16
+  learning_rate: 3e-4
+  weight_decay: 1e-4
+  epochs: 4
+  num_samples: 103525
+
+lr_scheduler:
+  scheduler:
+    pct_start: 0.1

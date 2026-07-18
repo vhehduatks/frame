@@ -1,0 +1,18 @@
+# k=3 cross-training fold 3 for our dataset (k reduced from the official 6;
+# disclosed in RESULTS). val = this fold's Train participants; train = the
+# remaining Train participants. The real Val split (0223xx) is never included.
+_target_: framevision.pl_wrappers.FrameDataModule
+root_dir: ${dataset-path}
+batch_size: ${training.batch_size}
+num_workers: ${training.num_workers}
+
+keypoint_set: xr16
+cam_names: [egocam_left]
+
+split:
+  train: ["021903", "022005", "022006", "022007", "022008", "022009", "022010", "022111", "022112", "022113", "022114", "022115", "022116", "022117", "022118", "022119", "022120", "022121", "022122", "022223", "022224"]
+  val: ["022225", "022226", "022227", "022228", "022229", "022230", "022231", "022232", "022233", "022234", "022235"]
+split_by: sequences
+
+train_processing: ${processing}
+test_processing: ${processing}

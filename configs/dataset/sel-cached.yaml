@@ -1,0 +1,24 @@
+# STF-selection split (Task 8.6): 4 Train participants held out for variant
+# selection so Val is scored only once per finalist. cache_name/cache_mix are
+# override points for the noise-calibration sweeps.
+_target_: framevision.pl_wrappers.FrameDataModule
+root_dir: ${dataset-path}
+batch_size: ${training.batch_size}
+num_workers: ${training.num_workers}
+
+keypoint_set: xr16
+cam_names: [egocam_left]
+
+skip_images: true
+cache_name: motions_ours_pilot
+cache_mix: null
+sequence_length: 20
+undersampling_factor: 1
+
+split:
+  train: ["021903", "022005", "022006", "022007", "022009", "022010", "022111", "022112", "022113", "022114", "022115", "022116", "022117", "022118", "022120", "022121", "022122", "022223", "022224", "022225", "022226", "022227", "022228", "022230", "022231", "022232", "022233", "022235"]
+  val: ["022008", "022119", "022229", "022234"]
+split_by: sequences
+
+train_processing: ${processing}
+test_processing: ${processing}

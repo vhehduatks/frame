@@ -42,10 +42,15 @@ class FrameModule(LightningModule):
 
     def _cached_forward(self, batch, **kwargs):
         joints_3D = batch["cache"][self.cache_entry]
-        lTm, rTm = batch["transforms"]["egocam_left_to_egocam_middle"], batch["transforms"]["egocam_right_to_egocam_middle"]
+        lTm = batch["transforms"]["egocam_left_to_egocam_middle"]
+        # Monocular adaptation: the right camera transform is absent for V=1.
+        rTm = batch["transforms"].get("egocam_right_to_egocam_middle")
         mTw = batch["poses"]["vr"]["egocam_middle"]
+        kwargs = {}
+        if "sensors" in batch:
+            kwargs["sensors"] = batch["sensors"].float()
 
-        return self.network(joints_3D, middle2world=mTw, left2middle=lTm, right2middle=rTm)
+        return self.network(joints_3D, middle2world=mTw, left2middle=lTm, right2middle=rTm, **kwargs)
 
     def training_step(self, batch, batch_idx):
         output = self._forward(batch)

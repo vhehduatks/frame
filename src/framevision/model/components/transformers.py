@@ -15,11 +15,20 @@ class SpatioTemporalTransformer(nn.Module):
         num_heads: int = 8,
         num_layers: int = 4,
         dropout: float = 0.1,
+        residual_gate: bool = False,
+        sensor_dim: int = 0,
     ):
         super().__init__()
         self.embed_dim = embed_dim
+        # Ours (Task 8.7): optional per-joint residual gating (output =
+        # input + sigmoid(gate) * delta; structural pass-through protection)
+        # and optional per-timestep sensor features appended before embedding.
+        self.residual_gate = residual_gate
+        self.sensor_dim = sensor_dim
+        if residual_gate:
+            self.gate = nn.Parameter(torch.full((num_keypoints, 1), -2.0))
 
-        seq_len, in_dim = time_steps, num_views * num_keypoints * 3
+        seq_len, in_dim = time_steps, num_views * num_keypoints * 3 + sensor_dim
 
         # Linear embedding layer to project input features to the embedding dimension
         self.embedding = nn.Linear(in_dim, embed_dim)
@@ -32,12 +41,16 @@ class SpatioTemporalTransformer(nn.Module):
         self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
 
         # Output layer to project back to the original input dimension
-        self.output_layer = nn.Linear(embed_dim, in_dim // num_views)
+        # (was in_dim // num_views; made explicit since in_dim may now
+        # include sensor_dim which must not leak into the output size)
+        self.output_layer = nn.Linear(embed_dim, num_keypoints * 3)
 
-    def forward(self, joints_3D: Tensor, *args, **kwargs) -> Tensor:
+    def forward(self, joints_3D: Tensor, sensors: Tensor = None, *args, **kwargs) -> Tensor:
         """
         Args:
             joints_3D: Input tensor of shape (B, T, V, J, 3).
+            sensors: Optional per-timestep sensor features (B, T, sensor_dim),
+                already expressed in the same (floor) frame as joints_3D.
 
         Returns:
             Output tensor of shape (B, T, J, 3)
@@ -46,6 +59,9 @@ class SpatioTemporalTransformer(nn.Module):
         B, T, V, J, _ = joints_3D.shape
 
         joints_3D_fl_flat = self.flatten(joints_3D)
+        if self.sensor_dim:
+            assert sensors is not None, "model built with sensor_dim but no sensors given"
+            joints_3D_fl_flat = torch.cat([joints_3D_fl_flat, sensors], dim=-1)
 
         # Apply embedding layer
         x = self.embedding(joints_3D_fl_flat)  # Shape: (B, T, embed_dim)
@@ -58,7 +74,11 @@ class SpatioTemporalTransformer(nn.Module):
         # Project back to original input dimension for all time steps
         x = self.output_layer(x)  # Shape: (B, T, C)
 
-        return self.unflatten(x)
+        out = self.unflatten(x)
+        if self.residual_gate:
+            # per-joint gated residual on top of the (view-averaged) input
+            out = joints_3D.mean(dim=2) + torch.sigmoid(self.gate) * out
+        return out
 
     def flatten(self, joints_3D: Tensor):
         B, T, V, J, _ = joints_3D.shape

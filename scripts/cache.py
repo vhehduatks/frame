@@ -91,21 +91,25 @@ def remap_as_dict(
 
 
 def unpack_batch_data(batch, device):
+    # Monocular adaptation: right camera transform is absent for V=1.
+    rTm = batch["transforms"].get("egocam_right_to_egocam_middle")
     return dict(
         images=batch["images"].to(device, non_blocking=True),
         K=batch["intrinsics_norm"]["K"].to(device, non_blocking=True),
         d=batch["intrinsics_norm"]["d"].to(device, non_blocking=True),
         left2middle=batch["transforms"]["egocam_left_to_egocam_middle"].to(device, non_blocking=True),
-        right2middle=batch["transforms"]["egocam_right_to_egocam_middle"].to(device, non_blocking=True),
+        right2middle=rTm.to(device, non_blocking=True) if rTm is not None else None,
         middle2world=batch["poses"]["vr"]["egocam_middle"].to(device, non_blocking=True),
     )
 
 
 def unpack_cached_batch_data(batch, device):
+    # Monocular adaptation: right camera transform is absent for V=1.
+    rTm = batch["transforms"].get("egocam_right_to_egocam_middle")
     return dict(
         joints_3D=batch["cache"]["joints_3D_cc"].to(device, non_blocking=True),
         left2middle=batch["transforms"]["egocam_left_to_egocam_middle"].to(device, non_blocking=True),
-        right2middle=batch["transforms"]["egocam_right_to_egocam_middle"].to(device, non_blocking=True),
+        right2middle=rTm.to(device, non_blocking=True) if rTm is not None else None,
         middle2world=batch["poses"]["vr"]["egocam_middle"].to(device, non_blocking=True),
     )
 
