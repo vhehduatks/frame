@@ -28,6 +28,8 @@ class FrameDataset(Dataset):
         cam_names: Optional[list[str]] = None,
         cache_mix: Optional[dict] = None,
         repeat_current: bool = False,
+        conf_cache_name: Optional[str] = None,
+        conf_repeat_current: bool = False,
     ):
         """
         Initializes the SelfDataset.
@@ -70,6 +72,13 @@ class FrameDataset(Dataset):
         # become static, so the model sees zero temporal information at the
         # same parameter count. Applied identically at train and inference.
         self.repeat_current = bool(repeat_current)
+        # Ours (Task 16, confidence tokens): per-step (T,16) stage-1 heatmap
+        # peak confidence from a kp2d cache (joints_2D.npz "conf" key, raw
+        # values). conf_repeat_current repeats ONLY the conf stream (current
+        # step x T) — the matched-capacity control that separates "conf as
+        # extra input" from "conf used to weight timesteps".
+        self.conf_cache_name = conf_cache_name
+        self.conf_repeat_current = bool(conf_repeat_current)
 
         # Print some information about the dataset
         CONSOLE.print(f"Loaded dataset with {len(self.seq2actions)} sequences and {humanize.intcomma(len(self.index_map))} steps.")
@@ -149,6 +158,14 @@ class FrameDataset(Dataset):
             import numpy as _np
             s = _np.load(sensors_file)["sensors"]      # (T, 9) float32
             sample["sensors"] = s[list(indexes)]
+
+        if self.conf_cache_name:
+            import numpy as _np
+            cf = act_folder / "cache" / self.conf_cache_name / "joints_2D.npz"
+            conf = _np.load(cf)["conf"].astype(_np.float32)   # (T, 16)
+            cidx = ((indexes[-1],) * len(indexes)
+                    if self.conf_repeat_current else indexes)
+            sample["conf"] = conf[list(cidx)]
 
         return sample
 

@@ -100,6 +100,15 @@ class STF(nn.Module):
             ctr = torch.einsum("boij,btj->bti", R, sensors[..., 3:6]) + t
             sensors = torch.cat([ctl, ctr, sensors[..., 6:9]], dim=-1)
 
+        # Ours (Task 16, confidence tokens): conf = (B, T, 16) raw stage-1
+        # heatmap peak values, appended after the (floor-frame) sensors.
+        # sensor_dim on the transformer must equal the total width (9+16=25,
+        # or 16 for conf-only).
+        conf = kwargs.get("conf")
+        if conf is not None and getattr(self.transformer, "sensor_dim", 0):
+            sensors = conf if sensors is None else torch.cat(
+                [sensors, conf], dim=-1)
+
         joints_3D_fl = self.transformer(joints_3D, sensors=sensors)
         joints_3D_wr = geo.rototranslate(joints_3D_fl, floor2world)
 

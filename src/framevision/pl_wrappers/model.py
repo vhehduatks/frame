@@ -49,6 +49,8 @@ class FrameModule(LightningModule):
         kwargs = {}
         if "sensors" in batch:
             kwargs["sensors"] = batch["sensors"].float()
+        if "conf" in batch:
+            kwargs["conf"] = batch["conf"].float()
 
         return self.network(joints_3D, middle2world=mTw, left2middle=lTm, right2middle=rTm, **kwargs)
 
