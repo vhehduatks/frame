@@ -1,0 +1,32 @@
+# @package _global_
+# Task 15.1 — STF₁ on the COARSE estimate: identical recipe to
+# stf_ours_cascade, cache source motions_ours -> coarse_ours (stage-1
+# coarse dumped by cache_ours_predictions.py --coarse).
+defaults:
+  - override /model: stf
+  - override /dataset: ours-cached
+  - override /loss: l2-wr
+  - override /processing: cached
+
+experiment-name: stf1_coarse
+
+model:
+  network:
+    num_views: 1
+
+dataset:
+  cache_name: coarse_ours
+  sequence_length: 20
+  undersampling_factor: 1
+
+training:
+  num_keypoints: 16
+  batch_size: 16
+  learning_rate: 3e-4
+  weight_decay: 1e-4
+  epochs: 4
+  num_samples: 103525
+
+lr_scheduler:
+  scheduler:
+    pct_start: 0.1

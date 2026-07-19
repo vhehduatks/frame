@@ -27,6 +27,7 @@ class FrameDataset(Dataset):
         stride_factor: int = 1,
         cam_names: Optional[list[str]] = None,
         cache_mix: Optional[dict] = None,
+        repeat_current: bool = False,
     ):
         """
         Initializes the SelfDataset.
@@ -64,6 +65,11 @@ class FrameDataset(Dataset):
         # between two cache sources, e.g. {"names": ["motions_ours_pilot",
         # "motions_ours"], "p": 0.7} -> pilot cache w.p. 0.7, fold cache else.
         self.cache_mix = dict(cache_mix) if cache_mix else None
+        # Ours (Task 15.1 matched-capacity control): serve every window as the
+        # last (current) step repeated T times — cache, poses, GT and meta all
+        # become static, so the model sees zero temporal information at the
+        # same parameter count. Applied identically at train and inference.
+        self.repeat_current = bool(repeat_current)
 
         # Print some information about the dataset
         CONSOLE.print(f"Loaded dataset with {len(self.seq2actions)} sequences and {humanize.intcomma(len(self.index_map))} steps.")
@@ -103,6 +109,8 @@ class FrameDataset(Dataset):
                     - "skeleton_idxes": Numpy array of shape (J,) containing the indices of the keypoints in the global skeleton.
         """
         sequence, action, indexes = self.index_map[index]
+        if self.repeat_current:
+            indexes = (indexes[-1],) * len(indexes)
 
         seq_folder = self.root_dir / sequence
         act_folder = seq_folder / "actions" / action

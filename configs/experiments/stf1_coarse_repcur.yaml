@@ -1,0 +1,33 @@
+# @package _global_
+# Task 15.1 — MANDATORY matched-capacity control: same as stf1_coarse but
+# every window is the current step repeated 20x (dataset.repeat_current),
+# so the model has identical capacity and zero temporal information.
+defaults:
+  - override /model: stf
+  - override /dataset: ours-cached
+  - override /loss: l2-wr
+  - override /processing: cached
+
+experiment-name: stf1_coarse_repcur
+
+model:
+  network:
+    num_views: 1
+
+dataset:
+  cache_name: coarse_ours
+  sequence_length: 20
+  undersampling_factor: 1
+  repeat_current: true
+
+training:
+  num_keypoints: 16
+  batch_size: 16
+  learning_rate: 3e-4
+  weight_decay: 1e-4
+  epochs: 4
+  num_samples: 103525
+
+lr_scheduler:
+  scheduler:
+    pct_start: 0.1
