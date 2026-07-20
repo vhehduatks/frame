@@ -17,6 +17,8 @@ class SpatioTemporalTransformer(nn.Module):
         dropout: float = 0.1,
         residual_gate: bool = False,
         sensor_dim: int = 0,
+        spatial_mode: str = "concat",
+        tok_dim: int = 32,
     ):
         super().__init__()
         self.embed_dim = embed_dim
@@ -25,13 +27,42 @@ class SpatioTemporalTransformer(nn.Module):
         # and optional per-timestep sensor features appended before embedding.
         self.residual_gate = residual_gate
         self.sensor_dim = sensor_dim
+        # Ours (Task 17): how the per-step token is built.
+        #   "concat"         (default) flatten joints + sensors -> Linear.
+        #   "cross_attn"     16 joint tokens attend to 3 sensor tokens
+        #                    (ctrlL xyz / ctrlR xyz / HMD height) per step,
+        #                    then flatten -> step token. Needs sensor_dim=9.
+        #   "concat_matched" concat + a residual MLP block sized to match
+        #                    cross_attn's parameter count (capacity control).
+        assert spatial_mode in ("concat", "cross_attn", "concat_matched")
+        self.spatial_mode = spatial_mode
+        self.num_keypoints = num_keypoints
         if residual_gate:
             self.gate = nn.Parameter(torch.full((num_keypoints, 1), -2.0))
 
         seq_len, in_dim = time_steps, num_views * num_keypoints * 3 + sensor_dim
 
-        # Linear embedding layer to project input features to the embedding dimension
-        self.embedding = nn.Linear(in_dim, embed_dim)
+        if spatial_mode == "cross_attn":
+            assert sensor_dim == 9, "cross_attn tokenizes the 9-d sensors"
+            self.joint_embed = nn.Linear(3, tok_dim)
+            self.sens_embed_ctl = nn.Linear(3, tok_dim)
+            self.sens_embed_ctr = nn.Linear(3, tok_dim)
+            self.sens_embed_hmd = nn.Linear(1, tok_dim)
+            self.spatial_attn = nn.MultiheadAttention(
+                tok_dim, num_heads=4, dropout=dropout, batch_first=True)
+            self.spatial_norm = nn.LayerNorm(tok_dim)
+            self.step_proj = nn.Linear(num_keypoints * tok_dim, embed_dim)
+        else:
+            # Linear embedding layer to project input features to the embedding dimension
+            self.embedding = nn.Linear(in_dim, embed_dim)
+            if spatial_mode == "concat_matched":
+                # parameter match for cross_attn's extra modules:
+                # (joint/sensor embeds + MHA + LN + step_proj) - embedding
+                # = 267,392 - 29,696 = 237,696 for tok_dim=32, embed 512;
+                # residual block params = 2*512*h + h + 512 -> h = 231.
+                h = 231
+                self.match_block = nn.Sequential(
+                    nn.Linear(embed_dim, h), nn.GELU(), nn.Linear(h, embed_dim))
 
         # Positional encoding to retain temporal and joint position information
         self.positional_encoding = PositionalEncoding(max_len=seq_len, embed_dim=embed_dim)
@@ -58,13 +89,29 @@ class SpatioTemporalTransformer(nn.Module):
 
         B, T, V, J, _ = joints_3D.shape
 
-        joints_3D_fl_flat = self.flatten(joints_3D)
-        if self.sensor_dim:
-            assert sensors is not None, "model built with sensor_dim but no sensors given"
-            joints_3D_fl_flat = torch.cat([joints_3D_fl_flat, sensors], dim=-1)
+        if self.spatial_mode == "cross_attn":
+            assert sensors is not None, "cross_attn needs sensors"
+            self._out_shape = (B, T, J, 3)
+            jt = joints_3D.mean(dim=2)                       # (B, T, J, 3)
+            q = self.joint_embed(jt.reshape(B * T, J, 3))    # (B*T, J, tok)
+            kv = torch.stack([
+                self.sens_embed_ctl(sensors[..., 0:3]),
+                self.sens_embed_ctr(sensors[..., 3:6]),
+                self.sens_embed_hmd(sensors[..., 6:7]),
+            ], dim=2).reshape(B * T, 3, -1)                  # (B*T, 3, tok)
+            att, _ = self.spatial_attn(q, kv, kv)
+            tok = self.spatial_norm(q + att)                 # (B*T, J, tok)
+            x = self.step_proj(tok.reshape(B, T, -1))        # (B, T, embed)
+        else:
+            joints_3D_fl_flat = self.flatten(joints_3D)
+            if self.sensor_dim:
+                assert sensors is not None, "model built with sensor_dim but no sensors given"
+                joints_3D_fl_flat = torch.cat([joints_3D_fl_flat, sensors], dim=-1)
 
-        # Apply embedding layer
-        x = self.embedding(joints_3D_fl_flat)  # Shape: (B, T, embed_dim)
+            # Apply embedding layer
+            x = self.embedding(joints_3D_fl_flat)  # Shape: (B, T, embed_dim)
+            if self.spatial_mode == "concat_matched":
+                x = x + self.match_block(x)
 
         x = self.positional_encoding(x) + x  # Add positional encoding
 
