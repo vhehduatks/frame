@@ -41,6 +41,14 @@ class STF(nn.Module):
             frame_mode = "floor" if use_floor_frame else "none"
         assert frame_mode in ("floor", "none", "derot", "relpose"), frame_mode
         self.frame_mode = frame_mode
+        # Ours (Task 17.1): sensor layout.
+        #   "v1" (default) sensors[6:9] = heights, passed untransformed
+        #        (world y == floor y up to the constant y_offset — harmless).
+        #   "v2" sensors[6:9] = HMD world xyz; MUST be mapped into the floor
+        #        frame like the controllers (x,z are not offset-invariant).
+        sensor_layout = kwargs.get("sensor_layout", "v1")   # stays in kwargs -> transformer
+        assert sensor_layout in ("v1", "v2"), sensor_layout
+        self.sensor_layout = sensor_layout
         # kept as an attribute: downstream eval code keys off it to decide
         # whether outputs need a world -> ego-cam transform.
         self.use_floor_frame = frame_mode == "floor"
@@ -98,7 +106,11 @@ class STF(nn.Module):
             R, t = w2f[..., :3, :3], w2f[..., :3, 3]             # (B,1,3,3),(B,1,3)
             ctl = torch.einsum("boij,btj->bti", R, sensors[..., 0:3]) + t
             ctr = torch.einsum("boij,btj->bti", R, sensors[..., 3:6]) + t
-            sensors = torch.cat([ctl, ctr, sensors[..., 6:9]], dim=-1)
+            if getattr(self, "sensor_layout", "v1") == "v2":
+                hmd = torch.einsum("boij,btj->bti", R, sensors[..., 6:9]) + t
+                sensors = torch.cat([ctl, ctr, hmd], dim=-1)
+            else:
+                sensors = torch.cat([ctl, ctr, sensors[..., 6:9]], dim=-1)
 
         # Ours (Task 16, confidence tokens): conf = (B, T, 16) raw stage-1
         # heatmap peak values, appended after the (floor-frame) sensors.

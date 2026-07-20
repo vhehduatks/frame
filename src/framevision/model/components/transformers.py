@@ -19,6 +19,7 @@ class SpatioTemporalTransformer(nn.Module):
         sensor_dim: int = 0,
         spatial_mode: str = "concat",
         tok_dim: int = 32,
+        sensor_layout: str = "v1",
     ):
         super().__init__()
         self.embed_dim = embed_dim
@@ -35,7 +36,12 @@ class SpatioTemporalTransformer(nn.Module):
         #   "concat_matched" concat + a residual MLP block sized to match
         #                    cross_attn's parameter count (capacity control).
         assert spatial_mode in ("concat", "cross_attn", "concat_matched")
+        assert sensor_layout in ("v1", "v2"), sensor_layout
         self.spatial_mode = spatial_mode
+        # Ours (Task 17.1): "v2" = three symmetric xyz sensors (ctrlL/ctrlR/
+        # HMD) -> one shared 3->tok embed + a learned token-type embedding;
+        # "v1" keeps the asymmetric per-sensor embeds (17a checkpoints).
+        self.sensor_layout = sensor_layout
         self.num_keypoints = num_keypoints
         if residual_gate:
             self.gate = nn.Parameter(torch.full((num_keypoints, 1), -2.0))
@@ -45,9 +51,13 @@ class SpatioTemporalTransformer(nn.Module):
         if spatial_mode == "cross_attn":
             assert sensor_dim == 9, "cross_attn tokenizes the 9-d sensors"
             self.joint_embed = nn.Linear(3, tok_dim)
-            self.sens_embed_ctl = nn.Linear(3, tok_dim)
-            self.sens_embed_ctr = nn.Linear(3, tok_dim)
-            self.sens_embed_hmd = nn.Linear(1, tok_dim)
+            if sensor_layout == "v2":
+                self.sens_embed = nn.Linear(3, tok_dim)
+                self.sens_type = nn.Parameter(torch.zeros(3, tok_dim))
+            else:
+                self.sens_embed_ctl = nn.Linear(3, tok_dim)
+                self.sens_embed_ctr = nn.Linear(3, tok_dim)
+                self.sens_embed_hmd = nn.Linear(1, tok_dim)
             self.spatial_attn = nn.MultiheadAttention(
                 tok_dim, num_heads=4, dropout=dropout, batch_first=True)
             self.spatial_norm = nn.LayerNorm(tok_dim)
@@ -94,11 +104,15 @@ class SpatioTemporalTransformer(nn.Module):
             self._out_shape = (B, T, J, 3)
             jt = joints_3D.mean(dim=2)                       # (B, T, J, 3)
             q = self.joint_embed(jt.reshape(B * T, J, 3))    # (B*T, J, tok)
-            kv = torch.stack([
-                self.sens_embed_ctl(sensors[..., 0:3]),
-                self.sens_embed_ctr(sensors[..., 3:6]),
-                self.sens_embed_hmd(sensors[..., 6:7]),
-            ], dim=2).reshape(B * T, 3, -1)                  # (B*T, 3, tok)
+            if self.sensor_layout == "v2":
+                kv = (self.sens_embed(sensors.reshape(B * T, 3, 3))
+                      + self.sens_type)                      # (B*T, 3, tok)
+            else:
+                kv = torch.stack([
+                    self.sens_embed_ctl(sensors[..., 0:3]),
+                    self.sens_embed_ctr(sensors[..., 3:6]),
+                    self.sens_embed_hmd(sensors[..., 6:7]),
+                ], dim=2).reshape(B * T, 3, -1)              # (B*T, 3, tok)
             att, _ = self.spatial_attn(q, kv, kv)
             tok = self.spatial_norm(q + att)                 # (B*T, J, tok)
             x = self.step_proj(tok.reshape(B, T, -1))        # (B, T, embed)

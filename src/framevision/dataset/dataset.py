@@ -30,6 +30,7 @@ class FrameDataset(Dataset):
         repeat_current: bool = False,
         conf_cache_name: Optional[str] = None,
         conf_repeat_current: bool = False,
+        sensors_file: str = "sensors.npz",
     ):
         """
         Initializes the SelfDataset.
@@ -79,6 +80,9 @@ class FrameDataset(Dataset):
         # extra input" from "conf used to weight timesteps".
         self.conf_cache_name = conf_cache_name
         self.conf_repeat_current = bool(conf_repeat_current)
+        # Ours (Task 17.1): which per-session sensor file to serve
+        # ("sensors.npz" v1 heights layout / "sensors_v2.npz" HMD xyz).
+        self.sensors_file = sensors_file
 
         # Print some information about the dataset
         CONSOLE.print(f"Loaded dataset with {len(self.seq2actions)} sequences and {humanize.intcomma(len(self.index_map))} steps.")
@@ -153,7 +157,7 @@ class FrameDataset(Dataset):
             sample["cache"] = self.load_cache_data(act_folder, indexes)
 
         # Ours (Task 8.7 lever 2): optional per-frame sensor features.
-        sensors_file = act_folder / "sensors.npz"
+        sensors_file = act_folder / self.sensors_file
         if sensors_file.is_file():
             import numpy as _np
             s = _np.load(sensors_file)["sensors"]      # (T, 9) float32
