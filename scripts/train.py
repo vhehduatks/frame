@@ -21,8 +21,9 @@ def main(
     experiment: str = typer.Option(..., help="Experiment name in configs/experiments"),
     override: list[str] = typer.Option([], help="Overrides for the configuration"),
     logger: str = typer.Option("wandb", help="Logger to use (`wandb` or `tensorboard` or `none`)"),
+    seed: int = typer.Option(42, help="Global seed (Task 32: 2-seed protocol)"),
 ):
-    L.seed_everything(42)
+    L.seed_everything(seed)
 
     hparams, objects = load_experiment_config(experiment, data, instantiate_objects=True, overrides=override)
     log_info(hparams, data)

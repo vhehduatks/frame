@@ -1,0 +1,10 @@
+# Task 32: our validated noise lever (Task 30 A5, white beats/ties AR(1) at
+# matched sigma on three datasets) in the fork's native transform —
+# CacheNoiseAR1 with rho=0 (white) and uniform joint scale. sigma_mm
+# (3D-RMS of the added noise) is the swept knob.
+_target_: torchvision.transforms.Compose
+transforms:
+  - _target_: framevision.processing.CacheNoiseAR1
+    sigma_mm: 15.0
+    rho: 0.0
+    joint_scale: null

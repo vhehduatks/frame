@@ -1,0 +1,29 @@
+# Task 32 sigma-sweep split: val on HELD-OUT TRAIN actors (06/07); the 4
+# official test_actor* sequences are pinned to `test` so "others" cannot
+# leak them into train. The official eval sequences are touched only by the
+# predefined finalist batch, never by the sweep.
+_target_: framevision.pl_wrappers.FrameDataModule
+root_dir: ${dataset-path}
+batch_size: ${training.batch_size}
+num_workers: ${training.num_workers}
+
+skip_images: true
+cache_name: motions
+sequence_length: 20
+undersampling_factor: 2
+
+split:
+  train: "others"
+  val:
+    ["actor06_seq1", "actor06_seq2", "actor07_seq1", "actor07_seq2"]
+  test:
+    [
+      "test_actor00_seq1",
+      "test_actor00_seq2",
+      "test_actor01_seq1",
+      "test_actor01_seq2",
+    ]
+split_by: sequences
+
+train_processing: ${processing}
+test_processing: ${processing}

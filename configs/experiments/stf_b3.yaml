@@ -1,0 +1,32 @@
+# @package _global_
+# Task 32 B3 — FRAME's STF architecture + OUR recipe on FRAME's data over the
+# frozen official-backbone cache: white sigma train-noise (swept) + velocity
+# aux loss + 10 ep AdamW multistep [6,8]x0.5 wd 0.01. Single variable vs B2
+# (= plain `stf` experiment retrained): B3 - B2 = pure recipe value.
+defaults:
+  - override /model: stf
+  - override /dataset: default-cached
+  - override /loss: l2-wr-temporal
+  - override /processing: cached_noise_white
+  - override /lr_scheduler: multistep
+
+experiment-name: stf_b3
+
+loss:
+  w_vel: 0.5
+  w_acc: 0.0
+
+dataset:
+  sequence_length: 20
+  undersampling_factor: 2
+  # noise-to-test discipline: val stays CLEAN (default-cached wires
+  # test_processing to ${processing}, which here would add noise)
+  test_processing:
+    _target_: torchvision.transforms.Compose
+    transforms: []
+
+training:
+  batch_size: 16
+  learning_rate: 3e-4
+  weight_decay: 0.01
+  epochs: 10
