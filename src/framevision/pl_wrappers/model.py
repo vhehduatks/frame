@@ -51,6 +51,11 @@ class FrameModule(LightningModule):
             kwargs["sensors"] = batch["sensors"].float()
         if "conf" in batch:
             kwargs["conf"] = batch["conf"].float()
+        # Task 33: models that consume more than one cache key (e.g. f_img)
+        # declare `wants_cache_dict = True` and get the whole dict.
+        net = getattr(self.network, "_orig_mod", self.network)
+        if getattr(net, "wants_cache_dict", False):
+            kwargs["cache"] = batch["cache"]
 
         return self.network(joints_3D, middle2world=mTw, left2middle=lTm, right2middle=rTm, **kwargs)
 

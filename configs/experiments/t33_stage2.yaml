@@ -1,0 +1,40 @@
+# @package _global_
+# Task 33-B — OUR single-frame stage-2 on FRAME's frozen backbone (t33 cache,
+# monocular-left). Arms via overrides:
+#   model.network.mode={dual|floor|mlp}  (S1 / S2 / S0)
+# All arms share sigma55 white train-noise on the cached coords — the Task 32
+# matched-scale value, PRE-REGISTERED (no sigma selection for 33-B) — and the
+# same short frozen-base recipe. Selection on actor06/07 (sweep split); the 4
+# official eval sequences only via the predefined finalist batch.
+defaults:
+  - override /model: ours_stage2
+  - override /dataset: default-cached-sweep
+  - override /loss: l2-wr
+  - override /processing: cached_noise_white
+  - override /lr_scheduler: multistep
+
+experiment-name: t33_stage2
+
+processing:
+  transforms:
+    - _target_: framevision.processing.CacheNoiseAR1
+      sigma_mm: 55.0
+      rho: 0.0
+      joint_scale: null
+
+dataset:
+  cache_name: t33
+  sequence_length: 1
+  undersampling_factor: 1
+  # noise-to-test discipline: val stays CLEAN (the sweep split wires
+  # ${processing} into test_processing, which here would add train-noise)
+  test_processing:
+    _target_: torchvision.transforms.Compose
+    transforms: []
+
+training:
+  batch_size: 256
+  learning_rate: 5e-4
+  weight_decay: 0.01
+  epochs: 10
+  num_workers: 16

@@ -126,6 +126,14 @@ def load_skeleton(seq_folder: Path, keypoint_indices: tuple[int, ...]) -> Int[np
 
 @lru_cache(maxsize=4096)
 def load_cache_file(cache_folder: Path, cache_name: str):
+    # Task 33: large per-frame feature caches (f_img, ~14 MB/action) are
+    # stored as raw .npy and memory-mapped — the OS page cache is shared
+    # across workers, where an lru_cache'd npz load would hold a full copy
+    # PER WORKER (~14 GB each). The mmap handle itself is cheap to cache;
+    # fancy-indexing a slice returns a regular in-memory copy.
+    npy_file = cache_folder / f"{cache_name}.npy"
+    if npy_file.exists():
+        return np.load(npy_file, mmap_mode="r")
     cache_file = cache_folder / f"{cache_name}.npz"
     cache_data = np.load(cache_file)["motions"]
     return cache_data

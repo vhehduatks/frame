@@ -18,10 +18,36 @@ app = typer.Typer()
 def main(
     data: Path = typer.Option(..., help="Path to the data directory"),
     load: str = typer.Option(..., help="Checkpoint to load. Can be the name of the experiment or the path to the checkpoint."),
+    val_split: str = typer.Option(None, help="Task 33: comma-separated sequences overriding the stored val split (checkpoints trained on the sweep split store actor06/07 — pass the official test_actor* list for the predefined finalist batch)."),
+    seq_len: int = typer.Option(None, help="Override dataset.sequence_length (e.g. 1 for the per-frame B0 protocol)"),
+    undersampling: int = typer.Option(None, help="Override dataset.undersampling_factor"),
 ):
     L.seed_everything(42)
 
-    hparams, objects = resume_experiment_config(load, data, instantiate_objects=True)
+    if val_split or seq_len or undersampling:
+        # mirror resume_experiment_config, with dataset overrides applied
+        # BEFORE instantiation
+        import torch as _torch
+        from hydra.utils import instantiate as _instantiate
+        from framevision import autoloading as _al
+
+        ckpt_path = _al.find_ckpt_path(load) or Path(load)
+        checkpoint = _torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        config = checkpoint["hyper_parameters"]["hydra"]
+        config["dataset-path"] = str(data)
+        config["dataset"]["root_dir"] = str(data)
+        if val_split:
+            config["dataset"]["split"]["val"] = [s for s in val_split.split(",") if s]
+        if seq_len:
+            config["dataset"]["sequence_length"] = seq_len
+        if undersampling:
+            config["dataset"]["undersampling_factor"] = undersampling
+        config.pop("ckpt-path", None)
+        objects = _instantiate(config)
+        objects.model.load_state_dict(checkpoint["state_dict"], strict=False)
+        hparams = config
+    else:
+        hparams, objects = resume_experiment_config(load, data, instantiate_objects=True)
 
     model = objects.model.network.to(device).eval()
     datamodule = objects.dataset
@@ -31,6 +57,9 @@ def main(
     preds, gt = [], []
     for batch in tqdm(datamodule.val_dataloader(), desc="Processing batches"):
         kwargs = unpack_batch_data(batch, device) if "images" in batch else unpack_cached_batch_data(batch, device)
+        # Task 33: multi-key cache consumers (OurStage2) get the whole dict
+        if getattr(getattr(model, "_orig_mod", model), "wants_cache_dict", False):
+            kwargs["cache"] = {k: v.to(device, non_blocking=True) for k, v in batch["cache"].items()}
         joints3Dgt = batch["body_tracking"]["joints_3D"].to(device, non_blocking=True)
 
         with torch.no_grad():

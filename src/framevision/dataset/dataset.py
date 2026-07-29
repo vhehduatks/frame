@@ -211,7 +211,8 @@ class FrameDataset(Dataset):
             name = names[0] if random.random() < p else names[1]
         cache_folder = act_folder / "cache" / name
         assert cache_folder.is_dir(), f"Trying to load cache data from {cache_folder} but it does not exist."
-        files = [f.stem for f in (cache_folder).glob("*.npz")]
+        # Task 33: .npy entries (mmap-backed, e.g. f_img) count too
+        files = sorted({f.stem for f in cache_folder.glob("*.npz")} | {f.stem for f in cache_folder.glob("*.npy")})
         return {f: lu.load_cache_data(cache_folder, f, indexes) for f in files}
 
     def process_keypoint_set(self, keypoint_set):

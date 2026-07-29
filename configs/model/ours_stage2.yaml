@@ -1,0 +1,20 @@
+_target_: framevision.pl_wrappers.FrameModule
+network:
+  _target_: framevision.model.OurStage2
+  num_keypoints: ${training.num_keypoints}
+  feat_dim: 1024
+  embed_dim: 256
+  num_layers: 4
+  num_heads: 8
+  dropout: 0.0
+  # "dual" = S1 (ego-cam dual-frame token), "floor" = S2, "mlp" = S0 control
+  mode: dual
+  transform_kwargs:
+    align_z_to: x
+
+loss: ${loss}
+optimizer_class: ${optimizer}
+metric: ${metrics}
+scheduler_config: ${lr_scheduler}
+compiled: True
+cache_entry: joints_3D_cc
