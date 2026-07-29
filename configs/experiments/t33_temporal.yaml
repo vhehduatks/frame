@@ -1,0 +1,47 @@
+# @package _global_
+# Task 33-C — OUR per-step temporal stage over the frozen stage-2 cache
+# (t33p, exported from t33B_s1_s42). Arms via overrides:
+#   model.network.variant={p0|p1|p2|p3}
+# sigma45 white noise on p_cam_refined PRE-REGISTERED (arithmetic-matched:
+# sqrt(60.5^2 - 38.4^2) ~= 46.7 — official-split stage-2 error vs the clean
+# sweep-val stage-2 error; Task 32 showed sweep-val sigma selection is
+# actively misleading while the matched value transfers). One sigma15
+# control on P1 bounds sensitivity. Our recipe: velocity aux loss w_vel 0.5,
+# 10 ep AdamW multistep. Selection on actor06/07; official split only via
+# the predefined finalist batch.
+defaults:
+  - override /model: ours_temporal
+  - override /dataset: default-cached-sweep
+  - override /loss: l2-wr-temporal
+  - override /processing: cached_noise_white
+  - override /lr_scheduler: multistep
+
+experiment-name: t33_temporal
+
+loss:
+  w_vel: 0.5
+  w_acc: 0.0
+
+processing:
+  transforms:
+    - _target_: framevision.processing.CacheNoiseAR1
+      sigma_mm: 45.0
+      rho: 0.0
+      key: p_cam_refined
+      joint_scale: null
+
+dataset:
+  cache_name: t33p
+  sequence_length: 20
+  undersampling_factor: 2
+  # noise-to-test discipline: val stays CLEAN
+  test_processing:
+    _target_: torchvision.transforms.Compose
+    transforms: []
+
+training:
+  batch_size: 64
+  learning_rate: 5e-4
+  weight_decay: 0.01
+  epochs: 10
+  num_workers: 16

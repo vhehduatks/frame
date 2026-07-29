@@ -1,0 +1,23 @@
+_target_: framevision.pl_wrappers.FrameModule
+network:
+  _target_: framevision.model.OurTemporalP
+  num_keypoints: ${training.num_keypoints}
+  time_steps: ${dataset.sequence_length}
+  embed_dim: 128
+  num_layers: 8
+  num_heads: 8
+  dropout: 0.0
+  # P ladder: p0 (cam+floorL+f_joint) / p1 (floorL+f_joint) /
+  #           p2 (floorL+f_inv) / p3 (floorL only)
+  variant: p1
+  fjoint_dim: 256
+  fjoint_proj: 8
+  transform_kwargs:
+    align_z_to: x
+
+loss: ${loss}
+optimizer_class: ${optimizer}
+metric: ${metrics}
+scheduler_config: ${lr_scheduler}
+compiled: True
+cache_entry: p_cam_refined

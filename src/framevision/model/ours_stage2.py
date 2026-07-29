@@ -147,8 +147,13 @@ class OurStage2(nn.Module):
             p_cam_refined = p_cam + delta
             joints_world = geo.rototranslate(p_cam_refined, T_world_cam)
 
-        return dict(
+        out = dict(
             joints_3D=joints_world[:, -1:],
             all_joints_3D=joints_world,
             joints_3D_cc=p_cam_refined.unsqueeze(2),  # (B, T, 1, J, 3) left view
         )
+        if kwargs.get("return_features"):
+            # Task 33-C bridge: per-joint stage-2 embedding (post-ln), the
+            # f_joint shipped to the temporal stage
+            out["f_joint"] = self.ln_out(x).reshape(B, T, J, -1)
+        return out

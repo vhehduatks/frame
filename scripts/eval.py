@@ -56,14 +56,17 @@ def main(
 
     preds, gt = [], []
     for batch in tqdm(datamodule.val_dataloader(), desc="Processing batches"):
-        kwargs = unpack_batch_data(batch, device) if "images" in batch else unpack_cached_batch_data(batch, device)
-        # Task 33: multi-key cache consumers (OurStage2) get the whole dict
+        if "images" in batch:
+            args, kwargs = [], unpack_batch_data(batch, device)
+        else:
+            args, kwargs = unpack_cached_batch_data(batch, device, entry=objects.model.cache_entry or "joints_3D_cc")
+        # Task 33: multi-key cache consumers (OurStage2/OurTemporalP) get the whole dict
         if getattr(getattr(model, "_orig_mod", model), "wants_cache_dict", False):
             kwargs["cache"] = {k: v.to(device, non_blocking=True) for k, v in batch["cache"].items()}
         joints3Dgt = batch["body_tracking"]["joints_3D"].to(device, non_blocking=True)
 
         with torch.no_grad():
-            output = model(**kwargs)
+            output = model(*args, **kwargs)
 
         joints3Dwr = get_world_prediction(output, batch).squeeze(1).cpu().half()
         joints3Dgt = joints3Dgt[:, -1:].squeeze(1).cpu().half()
@@ -166,12 +169,15 @@ def unpack_batch_data(batch, device):
     return dict(images=images, K=K, d=d)
 
 
-def unpack_cached_batch_data(batch, device):
-    joints_3D_cc = batch["cache"]["joints_3D_cc"].to(device, non_blocking=True)
+def unpack_cached_batch_data(batch, device, entry: str = "joints_3D_cc"):
+    # Task 33: the cached input key follows the wrapper's cache_entry
+    # (e.g. p_cam_refined for the temporal stage); passed POSITIONALLY so the
+    # network's own first-parameter name applies.
+    joints = batch["cache"][entry].to(device, non_blocking=True)
     lTm = batch["transforms"]["egocam_left_to_egocam_middle"].to(device, non_blocking=True)
     rTm = batch["transforms"]["egocam_right_to_egocam_middle"].to(device, non_blocking=True)
     mTw = batch["poses"]["vr"]["egocam_middle"].to(device, non_blocking=True)
-    return dict(joints_3D_cc=joints_3D_cc, left2middle=lTm, right2middle=rTm, middle2world=mTw)
+    return [joints], dict(left2middle=lTm, right2middle=rTm, middle2world=mTw)
 
 
 def get_world_prediction(prediction: Dict, batch: Dict):
