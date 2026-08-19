@@ -60,11 +60,13 @@ class OurStage2(nn.Module):
         num_heads: int = 8,
         dropout: float = 0.0,
         mode: str = "dual",
+        use_fimg: bool = True,
         transform_kwargs: dict | None = None,
     ):
         super().__init__()
         assert mode in MODES, mode
         self.mode = mode
+        self.use_fimg = use_fimg
         self.num_keypoints = num_keypoints
         self.transform_kwargs = transform_kwargs or {}
 
@@ -117,6 +119,10 @@ class OurStage2(nn.Module):
 
         p_cam = joints_3D_cc[:, :, 0].float()  # (B, T, J, 3) left view (noised in training)
         f_img = cache["f_img"].float()  # (B, T, J, C)
+        if not self.use_fimg:
+            # Task 34-DIAG coords-only arm: encoder features carry backbone
+            # identity, which coordinates do not
+            f_img = torch.zeros_like(f_img)
 
         T_world_cam, T_floor_cam = self.compute_frames(left2middle.float(), middle2world.float())
         p_floor = geo.rototranslate(p_cam, T_floor_cam)  # (B, T, J, 3)
