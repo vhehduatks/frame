@@ -28,11 +28,14 @@ class Frame(nn.Module):
         left2middle: Float[Tensor, "4 4"],
         middle2world: Float[Tensor, "4 4"],
         right2middle: Float[Tensor, "4 4"] | None = None,
+        hmd12: Float[Tensor, "12"] | None = None,
     ) -> Float[Tensor, "J 3"]:
         # Predict the keypoints of the current frame in the camera coordinate system
         images, K, d = images.unsqueeze(0).unsqueeze(0), K.unsqueeze(0), d.unsqueeze(0)
 
-        joints_cc = self.backbone(images, K, d)["joints_3D_cc"]  # Shape: (1, 1, V, J, 3)
+        # Arm A (IEEE VR 2027): hmd12 passthrough for an injected backbone (ignored otherwise).
+        extra = {"hmd12": hmd12.reshape(1, 1, -1)} if hmd12 is not None else {}
+        joints_cc = self.backbone(images, K, d, **extra)["joints_3D_cc"]  # Shape: (1, 1, V, J, 3)
         joints_cc = joints_cc.reshape(joints_cc.shape[-3:])  # Shape: (V, J, 3) — squeeze() would drop V=1
 
         # Update the cache with the new joints_cc
