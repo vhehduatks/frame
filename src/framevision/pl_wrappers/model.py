@@ -37,8 +37,10 @@ class FrameModule(LightningModule):
 
     def _forward(self, batch, **kwargs):
         images, K, d = batch["images"], batch["intrinsics_norm"]["K"], batch["intrinsics_norm"]["d"]
+        # Arm A (IEEE VR 2027): hmd12 passthrough for the injection adapter (ignored otherwise).
+        extra = {"hmd12": batch["hmd12"].float()} if "hmd12" in batch else {}
 
-        return self.network(images, K=K, d=d)
+        return self.network(images, K=K, d=d, **extra)
 
     def _cached_forward(self, batch, **kwargs):
         joints_3D = batch["cache"][self.cache_entry]

@@ -31,6 +31,7 @@ class FrameDataset(Dataset):
         conf_cache_name: Optional[str] = None,
         conf_repeat_current: bool = False,
         sensors_file: str = "sensors.npz",
+        hmd12_file: str = "hmd12.npz",
     ):
         """
         Initializes the SelfDataset.
@@ -83,6 +84,8 @@ class FrameDataset(Dataset):
         # Ours (Task 17.1): which per-session sensor file to serve
         # ("sensors.npz" v1 heights layout / "sensors_v2.npz" HMD xyz).
         self.sensors_file = sensors_file
+        # Arm A (IEEE VR 2027): per-session hmd12.npz ([LHF9, GBH3] per frame).
+        self.hmd12_file = hmd12_file
 
         # Print some information about the dataset
         CONSOLE.print(f"Loaded dataset with {len(self.seq2actions)} sequences and {humanize.intcomma(len(self.index_map))} steps.")
@@ -162,6 +165,13 @@ class FrameDataset(Dataset):
             import numpy as _np
             s = _np.load(sensors_file)["sensors"]      # (T, 9) float32
             sample["sensors"] = s[list(indexes)]
+
+        # Arm A (IEEE VR 2027): per-frame hmd12 for the injection adapter.
+        hmd12_file = act_folder / self.hmd12_file
+        if hmd12_file.is_file():
+            import numpy as _np
+            h = _np.load(hmd12_file)["hmd12"]        # (T, 12) float32
+            sample["hmd12"] = h[list(indexes)]
 
         if self.conf_cache_name:
             import numpy as _np

@@ -100,6 +100,8 @@ def unpack_batch_data(batch, device):
         left2middle=batch["transforms"]["egocam_left_to_egocam_middle"].to(device, non_blocking=True),
         right2middle=rTm.to(device, non_blocking=True) if rTm is not None else None,
         middle2world=batch["poses"]["vr"]["egocam_middle"].to(device, non_blocking=True),
+        # Arm A (IEEE VR 2027): hmd12 passthrough for the injection adapter.
+        **({"hmd12": batch["hmd12"].float().to(device, non_blocking=True)} if "hmd12" in batch else {}),
     )
 
 
